@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>조각 지도</title>
+<meta name="claude:search" content="흩어진 메모와 단상을 모아 두는 개인용 아이디어 보관함입니다. 검은 화면에 아이디어 제목이 둥근 휠을 따라 돌아가고, 제목을 누르면 쓴 글이 책 페이지처럼 펼쳐집니다. 바로 적기, 메모 붙여넣어 불러오기, 검색을 지원합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#000;--ink:#fff;--sub:#8b8f9a;--blue:#2b5cff;--pg:#fff;--pgink:#111;--line:#2c2f39;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.top{position:absolute;z-index:5;left:0;right:0;top:0;display:flex;gap:12px;align-items:center;padding:16px 20px}
+.brand{font-weight:700;letter-spacing:-.01em}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+.sp{flex:1}
+#q{width:min(240px,42vw);background:transparent;border:0;border-bottom:1px solid var(--sub);padding:6px 2px;border-radius:0}
+#q::placeholder{color:var(--sub)}
+.btn{border:1px solid var(--ink);border-radius:99px;padding:6px 16px;white-space:nowrap}
+.btn:hover{background:var(--ink);color:var(--bg)}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#wheel{position:absolute}
+.it{position:absolute;left:0;top:0;height:var(--lh);margin-top:calc(var(--lh) / -2);line-height:var(--lh);font-size:var(--fs);font-weight:500;letter-spacing:-.015em;white-space:nowrap;transform-origin:0 50%;max-width:70vw;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#dot{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--blue);margin:-8px 0 0 -8px;pointer-events:none}
+.hint{position:absolute;left:20px;bottom:calc(16px + env(safe-area-inset-bottom,0px));color:var(--sub);font-size:12px;pointer-events:none}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;pointer-events:none}
+#reader,#comp{position:absolute;inset:0;z-index:10;background:var(--bg)}
+[hidden]{display:none!important}
+.nav{position:absolute;left:20px;top:84px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:17px}
+.nav button:hover{text-decoration:underline}
+.book{--mw:min(440px,76vw);position:absolute;inset:0;perspective:1400px;overflow:hidden}
+.pg{position:absolute;left:50%;top:50%;background:var(--pg);color:var(--pgink)}
+.pg.m{width:var(--mw);max-height:78%;overflow:auto;transform:translate(-50%,-50%);padding:22px 22px 18px}
+.pg.m h2{margin:0 0 4px;font-size:19px;line-height:1.35;text-decoration:underline;text-underline-offset:4px;word-break:break-word}
+.pm{font-size:12px;color:#555;margin-bottom:12px}
+.pb{white-space:pre-wrap;word-break:break-word;line-height:1.75}
+.pn{text-align:right;font-size:12px;color:#555;margin-top:10px}
+.pa{display:flex;gap:14px;margin-top:10px;font-size:13px;color:#555}
+.pa button{text-decoration:underline}
+.pg.s{width:150px;height:62%;overflow:hidden;padding:12px;font-size:7px;line-height:1.5;cursor:pointer;opacity:.9}
+.pg.s b{display:block;font-size:9px;text-decoration:underline;margin-bottom:4px}
+.pg.l{transform:translate(calc(-50% - var(--mw) / 2 - 90px),-50%) rotateY(-68deg)}
+.pg.r{transform:translate(calc(-50% + var(--mw) / 2 + 90px),-50%) rotateY(68deg)}
+.pg input,.pg textarea{width:100%;background:#fff;color:#111;border:1px solid #bbb;border-radius:4px;padding:6px 8px;margin-bottom:8px}
+.pg textarea{min-height:200px}
+.cp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);max-height:92%;overflow:auto;padding:20px}
+.cp h3{margin:0 0 12px;font-size:17px}
+.tb{display:flex;gap:16px;margin-bottom:14px}
+.tb button{color:var(--sub);padding-bottom:3px;border-bottom:2px solid transparent}
+.tb button.cur{color:var(--ink);border-bottom-color:var(--blue)}
+.cp input,.cp select,.cp textarea{width:100%;background:#0b0c10;border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:10px}
+.cp textarea{min-height:150px;resize:vertical}
+.cp .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cp .row select{width:auto;margin:0}
+.cp .btn.p{background:var(--blue);border-color:var(--blue)}
+.msg{color:var(--sub);font-size:13px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="top">
+<div class="brand">조각 지도<small id="cnt"></small></div>
+<div class="sp"></div>
+<input id="q" type="search" placeholder="검색" aria-label="조각 검색">
+<button class="btn" id="add">+ 담기</button>
+</div>
+<div id="stage"><div id="wheel"></div><div id="dot"></div><div class="empty" id="em" hidden></div><div class="hint">휠이나 드래그로 돌리고, 글씨를 누르면 펼쳐집니다</div></div>
+
+<div id="reader" hidden>
+<div class="nav"><button id="rp">이전</button><button id="rn">다음</button><button id="rc">닫기</button></div>
+<div class="book"><div class="pg s l" id="pl"></div><div class="pg m" id="pm"></div><div class="pg s r" id="pr"></div></div>
+</div>
+
+<div id="comp" hidden>
+<div class="nav"><button id="cc">닫기</button></div>
+<div class="cp">
+<div class="tb"><button data-t="w" class="cur">바로 적기</button><button data-t="i">붙여넣어 불러오기</button></div>
+<div id="tw">
+<input id="wt" placeholder="제목 (비워 두면 첫 줄이 제목이 됩니다)" aria-label="제목">
+<textarea id="wb" placeholder="떠오른 생각, 본 것, 읽은 것" aria-label="본문"></textarea>
+<div class="row"><select id="ws" aria-label="출처"></select><button class="btn p" id="wa">담기</button></div>
+</div>
+<div id="ti" hidden>
+<p class="msg" style="margin-top:0">핸드폰 메모나 노트북 글을 붙여넣으면 빈 줄(없으면 줄바꿈) 기준으로 나뉘어 담깁니다. 종이 메모는 폰의 텍스트 인식으로 복사해서 붙여넣으세요.</p>
+<textarea id="ib" placeholder="여기에 붙여넣기" aria-label="불러올 메모"></textarea>
+<input type="file" id="file" accept=".txt,.md,.json" aria-label="파일 선택">
+<div class="row"><select id="is" aria-label="출처"></select><button class="btn p" id="ia">담기</button><button class="btn" id="ib2">백업 내용 보기</button></div>
+</div>
+<p class="msg" id="msg"></p>
+</div>
+</div>
+
+<script>
+var SRC=['생각','영화','책','아티클','개념','기타'];
+var S={cards:[],links:[],task:''};
+try{var raw=localStorage.getItem('jogak-v1');if(raw){var o=JSON.parse(raw);if(o&&o.cards){S=o;S.links=S.links||[]}}}catch(e){}
+function save(){try{localStorage.setItem('jogak-v1',JSON.stringify(S))}catch(e){}}
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function uid(){return Math.random().toString(36).slice(2,9)}
+function ttl(c){return (c.title||c.text.split('\n')[0]).slice(0,40)}
+function say(t){$('#msg').textContent=t}
+['#ws','#is'].forEach(function(s){$(s).innerHTML=SRC.map(function(x){return '<option>'+x+'</option>'}).join('')});
+
+var q='',list=[],pos=0,tw=0,snapT=0,rd=0,editing=false,delArm=false;
+var Wd,H,R,lh,fs,dotX,stepDeg;
+function getList(){var s=q.toLowerCase();return S.cards.filter(function(c){return !s||((c.title||'')+' '+c.text+' '+c.src).toLowerCase().indexOf(s)>-1}).sort(function(a,b){return (b.t||0)-(a.t||0)})}
+function geo(){
+  var r=$('#stage').getBoundingClientRect();Wd=r.width;H=r.height;
+  R=Math.max(H*.9,420);lh=Math.max(34,Math.min(50,Wd/18));fs=Math.round(lh*.6);
+  dotX=Wd<640?Wd*.14:Wd*.34;stepDeg=lh/R*180/Math.PI;
+  var w=$('#wheel');w.style.left=(dotX-R)+'px';w.style.top=(H/2)+'px';
+  w.style.setProperty('--lh',lh+'px');w.style.setProperty('--fs',fs+'px');
+  var d=$('#dot');d.style.left=(dotX-26)+'px';d.style.top=(H/2)+'px';
+}
+function wrapOn(){return list.length>10}
+function clamp(){var n=list.length;if(!n){pos=0;return}if(!wrapOn())pos=Math.max(0,Math.min(n-1,pos))}
+function draw(){
+  var n=list.length,h='';
+  $('#cnt').textContent=(q?n+' / ':'')+S.cards.length+'개의 조각';
+  var em=$('#em');
+  if(!n){$('#wheel').innerHTML='';$('#dot').hidden=true;em.hidden=false;em.textContent=S.cards.length?'검색 결과가 없습니다.':'아직 조각이 없습니다. 오른쪽 위 + 담기로 첫 조각을 넣어 보세요.';return}
+  em.hidden=true;$('#dot').hidden=false;
+  var base=Math.round(pos);
+  for(var k=-11;k<=11;k++){
+    var i=base+k,j=i;
+    if(wrapOn())j=((i%n)+n)%n;else if(i<0||i>=n)continue;
+    var off=i-pos,a=Math.abs(off),op=Math.max(.12,1-a*.09),ind=Math.max(0,1-a)*Math.min(90,Wd*.08);
+    h+='<div class="it" data-i="'+j+'" style="transform:rotate('+(off*stepDeg)+'deg) translateX('+(R+ind)+'px);opacity:'+op+'">'+esc(ttl(list[j]))+'</div>';
+  }
+  $('#wheel').innerHTML=h;
+}
+function go(t,d){
+  cancelAnimationFrame(tw);var s=pos,t0=performance.now();
+  (function f(now){var p=Math.min(1,(now-t0)/d);p=1-Math.pow(1-p,3);pos=s+(t-s)*p;draw();if(p<1)tw=requestAnimationFrame(f)})(t0);
+}
+function snap(){var t=Math.round(pos);if(!wrapOn())t=Math.max(0,Math.min(list.length-1,t));go(t,260)}
+function refresh(reset){list=getList();if(reset)pos=0;clamp();draw()}
+
+var st=$('#stage'),ds=null;
+st.addEventListener('wheel',function(e){e.preventDefault();cancelAnimationFrame(tw);pos+=e.deltaY/90;clamp();draw();clearTimeout(snapT);snapT=setTimeout(snap,140)},{passive:false});
+st.addEventListener('pointerdown',function(e){cancelAnimationFrame(tw);var t=e.target.closest('[data-i]');ds={y:e.clientY,p:pos,moved:false,i:t?+t.dataset.i:null};st.setPointerCapture(e.pointerId)});
+st.addEventListener('pointermove',function(e){if(!ds)return;var dy=e.clientY-ds.y;if(Math.abs(dy)>6)ds.moved=true;if(ds.moved){pos=ds.p-dy/lh;clamp();draw()}});
+st.addEventListener('pointerup',function(){if(!ds)return;var d=ds;ds=null;if(!d.moved&&d.i!==null)openR(d.i);else snap()});
+$('#q').addEventListener('input',function(){q=this.value.trim();refresh(true)});
+
+function mod(i){var n=list.length;return ((i%n)+n)%n}
+function snip(c){return '<b>'+esc(ttl(c))+'</b>'+esc(c.text.slice(0,260))}
+function openR(i){rd=i;editing=false;delArm=false;$('#reader').hidden=false;renderR()}
+function renderR(){
+  var n=list.length,c=list[rd];if(!c){closeR();return}
+  var m=$('#pm');
+  if(editing){
+    m.innerHTML='<input id="et" value="'+esc(c.title||'')+'" placeholder="제목" aria-label="제목"><textarea id="eb" aria-label="본문">'+esc(c.text)+'</textarea><div class="pa"><button id="es">저장</button><button id="ec">취소</button></div>';
+  }else{
+    var d=c.t?new Date(c.t):null,ds2=d?d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate():'';
+    m.innerHTML='<h2>'+esc(ttl(c))+'</h2><div class="pm">'+esc(c.src)+(ds2?' · '+ds2:'')+'</div><div class="pb">'+esc(c.text)+'</div><div class="pn">'+(rd+1)+' / '+n+'</div><div class="pa"><button id="ee">수정</button><button id="ed">'+(delArm?'정말 삭제':'삭제')+'</button></div>';
+  }
+  var multi=n>1;
+  $('#pl').hidden=!multi;$('#pr').hidden=!multi;$('#rp').hidden=!multi;$('#rn').hidden=!multi;
+  if(multi){$('#pl').innerHTML=snip(list[mod(rd-1)]);$('#pr').innerHTML=snip(list[mod(rd+1)])}
+}
+function step(d){if(list.length<2)return;rd=mod(rd+d);editing=false;delArm=false;renderR()}
+function closeR(){$('#reader').hidden=true;if(list.length){pos=rd;clamp();draw()}else draw()}
+$('#rp').onclick=function(){step(-1)};$('#rn').onclick=function(){step(1)};$('#rc').onclick=closeR;
+$('#pl').onclick=function(){step(-1)};$('#pr').onclick=function(){step(1)};
+$('#pm').addEventListener('click',function(e){
+  var id=e.target.id,c=list[rd];
+  if(id==='ee'){editing=true;renderR()}
+  else if(id==='ec'){editing=false;renderR()}
+  else if(id==='es'){var t=$('#eb').value.trim();if(t){c.text=t;c.title=$('#et').value.trim();save()}editing=false;renderR()}
+  else if(id==='ed'){
+    if(!delArm){delArm=true;renderR();setTimeout(function(){if(delArm){delArm=false;if(!$('#reader').hidden&&!editing)renderR()}},3000)}
+    else{S.cards=S.cards.filter(function(x){return x.id!==c.id});S.links=S.links.filter(function(l){return l.a!==c.id&&l.b!==c.id});save();delArm=false;list=getList();rd=Math.min(rd,list.length-1);renderR()}
+  }
+});
+
+function openC(){$('#comp').hidden=false;say('');$('#wb').focus()}
+function closeC(){$('#comp').hidden=true}
+$('#add').onclick=openC;$('#cc').onclick=closeC;
+document.querySelectorAll('.tb button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('.tb button').forEach(function(x){x.className=x===b?'cur':''});
+  $('#tw').hidden=b.dataset.t!=='w';$('#ti').hidden=b.dataset.t!=='i';say('')}});
+function addCards(items,src){
+  var t=Date.now();
+  items.forEach(function(it,k){S.cards.push({id:uid(),title:it.title||'',text:it.text,src:src,tags:[],t:t-k})});
+  save();q='';$('#q').value='';refresh(true);
+}
+$('#wa').onclick=function(){var b=$('#wb').value.trim();if(!b){say('본문을 적어 주세요.');return}
+  addCards([{title:$('#wt').value.trim(),text:b}],$('#ws').value);$('#wt').value='';$('#wb').value='';closeC()};
+function splitBulk(s){s=s.replace(/\r/g,'').trim();var p=/\n\s*\n/.test(s)?s.split(/\n\s*\n/):s.split('\n');
+  return p.map(function(x){return x.replace(/^[\s\-•*·]+/,'').replace(/^\d+[.)]\s+/,'').trim()}).filter(Boolean)}
+$('#ia').onclick=function(){
+  var r=$('#ib').value.trim();if(!r){say('붙여넣은 내용이 없습니다.');return}
+  if(r.charAt(0)==='{'){try{var o=JSON.parse(r);if(o.cards){var have={};S.cards.forEach(function(c){have[c.id]=1});
+    var add=o.cards.filter(function(c){return c&&c.text&&!have[c.id]});S.cards=S.cards.concat(add);S.links=S.links.concat(o.links||[]);save();refresh(true);$('#ib').value='';say('백업에서 '+add.length+'장을 복원했습니다.');return}}catch(x){}}
+  var parts=splitBulk(r);addCards(parts.map(function(t){return{text:t}}),$('#is').value);$('#ib').value='';say(parts.length+'장을 담았습니다.')};
+$('#ib2').onclick=function(){$('#ib').value=JSON.stringify({cards:S.cards,links:S.links});say('복사해서 안전한 곳에 보관하세요. 나중에 이 칸에 붙여넣고 담기를 누르면 복원됩니다.')};
+$('#file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$('#ib').value=String(r.result);say('파일을 읽었습니다. 담기를 누르세요.')};r.readAsText(f)};
+
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){if(!$('#comp').hidden)closeC();else if(!$('#reader').hidden)closeR();return}
+  var tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
+  if(!$('#reader').hidden){if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);return}
+  if(!$('#comp').hidden||!list.length)return;
+  if(e.key==='ArrowDown'){pos=Math.round(pos)+1;clamp();go(pos,200)}
+  if(e.key==='ArrowUp'){pos=Math.round(pos)-1;clamp();go(pos,200)}
+  if(e.key==='Enter')openR(mod(Math.round(pos)));
+});
+window.addEventListener('resize',function(){geo();draw()});
+geo();refresh(true);
+</script>
+</body>
+</html>
